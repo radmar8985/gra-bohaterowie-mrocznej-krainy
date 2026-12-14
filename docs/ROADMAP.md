@@ -3,11 +3,11 @@
 Realizuj etapy wyłącznie w podanej kolejności. Każdy etap musi kończyć się działającą, klikalną aplikacją uruchamianą komendą `npm run dev` bez błędów TypeScript i budowania Vite.
 
 ## Etap 1: Szkielet aplikacji Electron i siatka walki 8x8
-- [ ] Inicjalizacja projektu Electron + Vite + TypeScript (`strict: true`), pliku `.gitignore` (gotowego pod GitHub) oraz struktury folderów `electron/`, `src/core/`, `src/data/`, `src/render/`, `src/ui/`.
-- [ ] Konfiguracja okna aplikacji desktopowej (`1280x720`, ukryty domyślny pasek menu, `contextIsolation: true`, `nodeIntegration: false`) oraz skryptów `npm run dev` i `npm run build`.
-- [ ] Przeniesienie stałych z `docs/BALANCE.md` do `src/data/`.
-- [ ] Stworzenie rendererera Canvas 2D wyświetlającego planszę 8x8 z wyraźnymi współrzędnymi i figurami (bohaterowie + 3 typy jednostek z kodem liczebności np. `K3` i paskiem HP).
-- [ ] Faza rozstawienia jednostek gracza na rzędach 6–7 (kliknij jednostkę -> kliknij docelowe pole) oraz przycisk „Rozpocznij walkę”.
+- [x] Inicjalizacja projektu Electron + Vite + TypeScript (`strict: true`), pliku `.gitignore` (gotowego pod GitHub) oraz struktury folderów `electron/`, `src/core/`, `src/data/`, `src/render/`, `src/ui/`.
+- [x] Konfiguracja okna aplikacji desktopowej (`1280x720`, ukryty domyślny pasek menu, `contextIsolation: true`, `nodeIntegration: false`) oraz skryptów `npm run dev` i `npm run build`.
+- [x] Przeniesienie stałych z `docs/BALANCE.md` do `src/data/`.
+- [x] Stworzenie rendererera Canvas 2D wyświetlającego planszę 8x8 z wyraźnymi współrzędnymi i figurami (bohaterowie + 3 typy jednostek z kodem liczebności np. `K3` i paskiem HP).
+- [x] Faza rozstawienia jednostek gracza na rzędach 6–7 (kliknij jednostkę -> kliknij docelowe pole) oraz przycisk „Rozpocznij walkę”.
 
 ## Etap 2: Silnik walki, aury i Utility AI
 - [ ] Implementacja naprzemiennych tur (1 jednostka na turę) wraz z zasadą anty-spamu (brak dwóch ruchów z rzędu tą samą figurą, z wyjątkiem ostatniej żywej).
