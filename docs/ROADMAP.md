@@ -10,17 +10,17 @@ Realizuj etapy wyłącznie w podanej kolejności. Każdy etap musi kończyć si�
 - [x] Faza rozstawienia jednostek gracza na rzędach 6–7 (kliknij jednostkę -> kliknij docelowe pole) oraz przycisk „Rozpocznij walkę”.
 
 ## Etap 2: Silnik walki, aury i Utility AI
-- [ ] Implementacja naprzemiennych tur (1 jednostka na turę) wraz z zasadą anty-spamu (brak dwóch ruchów z rzędu tą samą figurą, z wyjątkiem ostatniej żywej).
-- [ ] Podświetlanie zasięgu ruchu (niebieski), zasięgu ataku (czerwony) oraz pola aury 5x5 bohatera (złoty obrys).
-- [ ] Działanie wszystkich 3 aur bohaterów (Wódz, Bastion, Zielarz) i skalowanie statystyk ze staku.
-- [ ] Implementacja Utility AI z wagami z `docs/GDD.md`.
-- [ ] Ekran wyniku testowej walki (Zwycięstwo po śmierci wrogiego bohatera / Porażka po śmierci bohatera gracza + przycisk „Zagraj ponownie”).
+- [x] Implementacja naprzemiennych tur (1 jednostka na turę) wraz z zasadą anty-spamu (brak dwóch ruchów z rzędu tą samą figurą, z wyjątkiem ostatniej żywej).
+- [x] Podświetlanie zasięgu ruchu (niebieski), zasięgu ataku (czerwony) oraz pola aury 5x5 bohatera (złoty obrys).
+- [x] Działanie wszystkich 3 aur bohaterów (Wódz, Bastion, Zielarz) i skalowanie statystyk ze staku.
+- [x] Implementacja Utility AI z wagami z `docs/GDD.md`.
+- [x] Ekran wyniku testowej walki (Zwycięstwo po śmierci wrogiego bohatera / Porażka po śmierci bohatera gracza + przycisk „Zagraj ponownie”).
 
 ## Etap 3: Mapa piętra i przejście do walki
-- [ ] Zdefiniowanie 3 szablonów map pięter (12x8 pól z górami, startem, 2 kupkami złota, 2 spawnerami, 2 wrogami i bossem).
-- [ ] Renderer Canvas dla mapy piętra z czytelnymi ikonami/symbolami obiektów i podglądem stanu armii oraz złota w HUD.
-- [ ] Poruszanie bohaterem po mapie (BFS omijający góry), zbieranie złota i jednorazowych spawnerów (z losowaniem typu jednostki na start runa).
-- [ ] Przechodzenie z mapy do walki po wejściu na wroga i powrót na mapę po zwycięstwie z zachowaniem aktualnego HP jednostek oraz usunięciem pokonanego wroga.
+- [x] Zdefiniowanie 3 szablonów map pięter (12x8 pól z górami, startem, 2 kupkami złota, 2 spawnerami, 2 wrogami i bossem).
+- [x] Renderer Canvas dla mapy piętra z czytelnymi ikonami/symbolami obiektów i podglądem stanu armii oraz złota w HUD.
+- [x] Poruszanie bohaterem po mapie (BFS omijający góry), zbieranie złota i jednorazowych spawnerów (z losowaniem typu jednostki na start runa).
+- [x] Przechodzenie z mapy do walki po wejściu na wroga i powrót na mapę po zwycięstwie z zachowaniem aktualnego HP jednostek oraz usunięciem pokonanego wroga.
 
 ## Etap 4: Pętla Areny i Przystanek
 - [ ] Podłączenie ekranu Przystanku po pokonaniu Minibossa na Piętrze 1 i 2 (kupno posiłków z limitem, leczenie za złoto, przejście na kolejne piętro, ewakuacja ze 100% złota).

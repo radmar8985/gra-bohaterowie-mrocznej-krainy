@@ -12,7 +12,9 @@ export type BuildingId = 'barracks' | 'tavern' | 'forge' | 'hospital';
 
 export type BattleSide = 'player' | 'enemy';
 
-export type BattlePhase = 'deployment' | 'combat';
+export type BattlePhase = 'deployment' | 'combat' | 'finished';
+
+export type BattleResult = 'victory' | 'defeat';
 
 export interface GridPosition {
   readonly x: number;
@@ -86,14 +88,84 @@ export interface EnemyEncounterSpec {
   readonly goldReward: number;
 }
 
+export type FloorNumber = 1 | 2 | 3;
+
 export interface FloorBalanceSpec {
-  readonly floorNumber: 1 | 2 | 3;
+  readonly floorNumber: FloorNumber;
   readonly goldPileCount: number;
   readonly goldPerPile: number;
   readonly spawnerCount: number;
   readonly unitsPerSpawner: number;
   readonly regularEnemies: readonly [EnemyEncounterSpec, EnemyEncounterSpec];
   readonly boss: EnemyEncounterSpec;
+}
+
+export type MapTileKind =
+  | 'terrain'
+  | 'mountain'
+  | 'start'
+  | 'gold'
+  | 'spawner'
+  | 'enemy'
+  | 'boss';
+
+export type MapTemplateSymbol = '#' | '.' | 'S' | 'G' | 'U' | 'A' | 'B' | 'X';
+
+export interface FloorMapTemplate {
+  readonly floorNumber: FloorNumber;
+  readonly name: string;
+  readonly width: number;
+  readonly height: number;
+  readonly rows: readonly [
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+  ];
+}
+
+export interface MapTile {
+  readonly position: GridPosition;
+  readonly kind: MapTileKind;
+  readonly goldAmount: number | null;
+  readonly spawnerUnitType: UnitType | null;
+  readonly spawnerCount: number | null;
+  readonly encounter: EnemyEncounterSpec | null;
+}
+
+export interface RunUnitStack {
+  readonly unitType: UnitType;
+  readonly count: number;
+  readonly currentHp: number;
+  readonly maxHp: number;
+}
+
+export interface RunHeroState {
+  readonly heroId: HeroId;
+  readonly currentHp: number;
+  readonly maxHp: number;
+}
+
+export interface FloorRunState {
+  readonly arenaNumber: number;
+  readonly floorNumber: FloorNumber;
+  readonly floorName: string;
+  readonly width: number;
+  readonly height: number;
+  readonly tiles: readonly (readonly MapTile[])[];
+  readonly startPosition: GridPosition;
+  readonly heroPosition: GridPosition;
+  readonly hero: RunHeroState;
+  readonly army: readonly RunUnitStack[];
+  readonly backpackGold: number;
+  readonly eventLog: readonly string[];
+  readonly statusMessage: string;
+  readonly activeEncounterPosition: GridPosition | null;
+  readonly floorCleared: boolean;
 }
 
 export interface BoardPiece {
@@ -107,19 +179,57 @@ export interface BoardPiece {
   readonly label: string;
   readonly color: string;
   readonly count: number;
+  readonly baseMaxHp: number;
+  readonly baseCurrentHp: number;
+  readonly baseDmg: number;
   readonly currentHp: number;
   readonly maxHp: number;
   readonly dmg: number;
   readonly speed: number;
   readonly range: number;
   readonly position: GridPosition;
+  readonly activeAuraHeroId: HeroId | null;
+}
+
+export interface AuraBounds {
+  readonly heroId: HeroId;
+  readonly center: GridPosition;
+  readonly minCol: number;
+  readonly maxCol: number;
+  readonly minRow: number;
+  readonly maxRow: number;
+}
+
+export interface BattleActionTrace {
+  readonly actorId: string;
+  readonly side: BattleSide;
+  readonly from: GridPosition;
+  readonly to: GridPosition;
+  readonly attackedPosition: GridPosition | null;
+}
+
+export interface AiCandidateAction {
+  readonly pieceId: string;
+  readonly targetPosition: GridPosition;
+  readonly attackTargetId: string | null;
+  readonly score: number;
 }
 
 export interface BattleState {
   readonly gridSize: number;
   readonly phase: BattlePhase;
+  readonly result: BattleResult | null;
   readonly encounterTitle: string;
+  readonly selectedHeroId: HeroId;
+  readonly activeSide: BattleSide;
+  readonly turnNumber: number;
+  readonly initialRoster: readonly BoardPiece[];
   readonly pieces: readonly BoardPiece[];
   readonly selectedPieceId: string | null;
+  readonly hasMovedThisTurn: boolean;
+  readonly currentTurnOriginPosition: GridPosition | null;
+  readonly lastActedPieceIdBySide: Readonly<Record<BattleSide, string | null>>;
+  readonly lastAction: BattleActionTrace | null;
+  readonly actionLog: readonly string[];
   readonly statusMessage: string;
 }

@@ -17,3 +17,7 @@ Thumbs.db
 .env
 .env.local
 *.tsbuildinfo
+src/**/*.js
+src/**/*.js.map
+electron/**/*.js
+electron/**/*.js.map

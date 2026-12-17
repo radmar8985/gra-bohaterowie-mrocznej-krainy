@@ -32,5 +32,5 @@ Zachowuj ścisły rozdział logiki od warstwy wizualnej i warstwy desktopowej:
 ## Zasady pracy i weryfikacji
 1. Przed rozpoczęciem pracy zawsze przeczytaj `docs/GDD.md`, `docs/BALANCE.md` oraz `docs/ROADMAP.md`.
 2. Realizuj wyłącznie jeden, wskazany etap z `docs/ROADMAP.md`. Nie implementuj mechanik z kolejnych etapów na zapas.
-3. Po wprowadzeniu zmian zawsze uruchom `npx tsc --noEmit` oraz `npm run build` i napraw wszystkie błędy przed zakończeniem zadania.
-4. Po pomyślnej kompilacji zaktualizuj status ukończonych podpunktów (`[x]`) w `docs/ROADMAP.md`.
+3. Po każdej wprowadzonej zmianie zawsze uruchom `npm run verify` (`tsc --noEmit && npm run build && npm run smoke`) i napraw wszystkie błędy — zarówno kompilacji, jak i smoke-testu uruchomieniowego Electrona — przed zakończeniem zadania.
+4. Po pomyślnym przejściu `npm run verify` zaktualizuj status ukończonych podpunktów (`[x]`) w `docs/ROADMAP.md`.

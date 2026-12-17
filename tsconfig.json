@@ -16,6 +16,7 @@
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
+    "noEmitOnError": true,
     "noEmit": true
   },
   "include": ["src", "electron", "vite.config.ts"]
