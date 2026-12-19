@@ -189,6 +189,8 @@ export interface BoardPiece {
   readonly range: number;
   readonly position: GridPosition;
   readonly activeAuraHeroId: HeroId | null;
+  readonly enemyAuraDmgBonus: number;
+  readonly activeEnemyAuraDmgBonus: number;
 }
 
 export interface AuraBounds {
@@ -198,6 +200,43 @@ export interface AuraBounds {
   readonly maxCol: number;
   readonly minRow: number;
   readonly maxRow: number;
+}
+
+export interface EnemyAuraBounds {
+  readonly center: GridPosition;
+  readonly minCol: number;
+  readonly maxCol: number;
+  readonly minRow: number;
+  readonly maxRow: number;
+  readonly dmgBonus: number;
+}
+
+export interface RestStopState {
+  readonly floorNumberCompleted: 1 | 2;
+  readonly nextFloorNumber: 2 | 3;
+  readonly purchasesUsed: number;
+  readonly purchaseLimit: number;
+  readonly healCost: number;
+  readonly statusMessage: string;
+}
+
+export type RunOutcomeKind = 'victory' | 'evacuation' | 'defeat';
+
+export interface RunSummaryData {
+  readonly outcome: RunOutcomeKind;
+  readonly arenaNumber: number;
+  readonly reachedFloor: FloorNumber;
+  readonly heroId: HeroId;
+  readonly baseBackpackGold: number;
+  readonly goldMultiplier: number;
+  readonly bonusGold: number;
+  readonly transferredGold: number;
+  readonly lostGold: number;
+  readonly vaultGoldBefore: number;
+  readonly vaultGoldAfter: number;
+  readonly unlockedNextArenaNumber: number | null;
+  readonly finalBossRewardGold: number | null;
+  readonly defeatEncounterLabel: string | null;
 }
 
 export interface BattleActionTrace {

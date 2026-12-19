@@ -23,9 +23,9 @@ Realizuj etapy wyłącznie w podanej kolejności. Każdy etap musi kończyć si�
 - [x] Przechodzenie z mapy do walki po wejściu na wroga i powrót na mapę po zwycięstwie z zachowaniem aktualnego HP jednostek oraz usunięciem pokonanego wroga.
 
 ## Etap 4: Pętla Areny i Przystanek
-- [ ] Podłączenie ekranu Przystanku po pokonaniu Minibossa na Piętrze 1 i 2 (kupno posiłków z limitem, leczenie za złoto, przejście na kolejne piętro, ewakuacja ze 100% złota).
-- [ ] Podłączenie Piętra 3 i Bossa Ostatecznego (z jego pasywną aurą `+10% DMG`).
-- [ ] Obsługa pełnego rozliczenia złota: 30% przy śmierci, 100% przy ewakuacji, x2.0 przy wygranej Arenie oraz skalowanie Areny N.
+- [x] Podłączenie ekranu Przystanku po pokonaniu Minibossa na Piętrze 1 i 2 (kupno posiłków z limitem, leczenie za złoto, przejście na kolejne piętro, ewakuacja ze 100% złota).
+- [x] Podłączenie Piętra 3 i Bossa Ostatecznego (z jego pasywną aurą `+10% DMG`).
+- [x] Obsługa pełnego rozliczenia złota: 30% przy śmierci, 100% przy ewakuacji, x2.0 przy wygranej Arenie oraz skalowanie Areny N.
 
 ## Etap 5: Zamek (Hub), meta-progresja i lokalny zapis `save.json`
 - [ ] Ekran Zamku jako punkt startowy aplikacji: wyświetlanie Skarbca, rozbudowa 4 budynków (Koszary, Tawerna, Kuźnia, Szpital) według kosztów z `docs/BALANCE.md`.

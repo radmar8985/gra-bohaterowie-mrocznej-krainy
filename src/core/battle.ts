@@ -3,6 +3,7 @@ import {
   HERO_AURA_RADIUS_CHEBYSHEV,
   HERO_DEFINITIONS,
   UNIT_DEFINITIONS,
+  UNIT_TYPES_ORDER,
 } from '../data';
 import {
   AuraBounds,
@@ -10,6 +11,7 @@ import {
   BattleSide,
   BattleState,
   BoardPiece,
+  EnemyAuraBounds,
   EnemyEncounterSpec,
   FloorNumber,
   GridPosition,
@@ -113,6 +115,22 @@ export function getPlayerHeroAuraBounds(state: BattleState): AuraBounds | null {
   };
 }
 
+export function getEnemyHeroAuraBounds(state: BattleState): EnemyAuraBounds | null {
+  const enemyHero = getEnemyHeroPiece(state.pieces);
+  if (enemyHero === null || enemyHero.enemyAuraDmgBonus <= 0) {
+    return null;
+  }
+
+  return {
+    center: enemyHero.position,
+    minCol: Math.max(0, enemyHero.position.x - HERO_AURA_RADIUS_CHEBYSHEV),
+    maxCol: Math.min(BATTLE_GRID_SIZE - 1, enemyHero.position.x + HERO_AURA_RADIUS_CHEBYSHEV),
+    minRow: Math.max(0, enemyHero.position.y - HERO_AURA_RADIUS_CHEBYSHEV),
+    maxRow: Math.min(BATTLE_GRID_SIZE - 1, enemyHero.position.y + HERO_AURA_RADIUS_CHEBYSHEV),
+    dmgBonus: enemyHero.enemyAuraDmgBonus,
+  };
+}
+
 export function formatPieceDisplayName(piece: BoardPiece): string {
   return piece.kind === 'unit' ? `${piece.name} x${piece.count}` : piece.name;
 }
@@ -133,6 +151,7 @@ function appendActionLog(
 
 export function recalculatePiecesWithAuras(pieces: readonly BoardPiece[]): BoardPiece[] {
   const playerHero = getPlayerHeroPiece(pieces);
+  const enemyHero = getEnemyHeroPiece(pieces);
 
   return pieces.map((piece) => {
     const isBuffedAllyUnit =
@@ -169,6 +188,32 @@ export function recalculatePiecesWithAuras(pieces: readonly BoardPiece[]): Board
         maxHp: effectiveMaxHp,
         currentHp: effectiveCurrentHp,
         activeAuraHeroId: playerHero.heroId,
+        activeEnemyAuraDmgBonus: 0,
+      };
+    }
+
+    const isBuffedEnemyUnit =
+      piece.side === 'enemy' &&
+      piece.kind === 'unit' &&
+      enemyHero !== null &&
+      enemyHero.enemyAuraDmgBonus > 0 &&
+      isPositionInHeroAura(piece.position, enemyHero.position);
+
+    if (isBuffedEnemyUnit && enemyHero !== null) {
+      const effectiveDmg = Math.round(piece.baseDmg * (1 + enemyHero.enemyAuraDmgBonus));
+      const effectiveMaxHp = piece.baseMaxHp;
+      const effectiveCurrentHp =
+        piece.baseCurrentHp <= 0
+          ? 0
+          : Math.max(1, Math.min(effectiveMaxHp, Math.round(piece.baseCurrentHp)));
+
+      return {
+        ...piece,
+        dmg: effectiveDmg,
+        maxHp: effectiveMaxHp,
+        currentHp: effectiveCurrentHp,
+        activeAuraHeroId: null,
+        activeEnemyAuraDmgBonus: enemyHero.enemyAuraDmgBonus,
       };
     }
 
@@ -184,6 +229,7 @@ export function recalculatePiecesWithAuras(pieces: readonly BoardPiece[]): Board
       maxHp: effectiveMaxHp,
       currentHp: effectiveCurrentHp,
       activeAuraHeroId: null,
+      activeEnemyAuraDmgBonus: 0,
     };
   });
 }
@@ -425,6 +471,8 @@ function createPlayerHeroPiece(
     range: definition.range,
     position,
     activeAuraHeroId: null,
+    enemyAuraDmgBonus: 0,
+    activeEnemyAuraDmgBonus: 0,
   };
 }
 
@@ -464,6 +512,8 @@ function createUnitStackPiece(
     range: definition.range,
     position,
     activeAuraHeroId: null,
+    enemyAuraDmgBonus: 0,
+    activeEnemyAuraDmgBonus: 0,
   };
 }
 
@@ -496,6 +546,8 @@ function createEnemyPiecesFromEncounter(encounter: EnemyEncounterSpec): BoardPie
     range: encounter.hero.range,
     position: { x: 3, y: 0 },
     activeAuraHeroId: null,
+    enemyAuraDmgBonus: encounter.hero.auraDmgBonus,
+    activeEnemyAuraDmgBonus: 0,
   };
 
   const unitPieces = encounter.units.map((unitStack, index) => {
@@ -1222,5 +1274,198 @@ export function applyEnemyTurnAction(
     lastAction: actionTrace,
     actionLog: appendActionLog(state.actionLog, [moveLog]),
     statusMessage: `${moveLog} Teraz Tura ${nextTurn} (Gracz).`,
+  };
+}
+
+function findFreePositionForPlayerReinforcement(
+  pieces: readonly BoardPiece[]
+): GridPosition | null {
+  const occupiedKeys = new Set<string>(
+    pieces.map((piece) => `${piece.position.x},${piece.position.y}`)
+  );
+
+  const preferredPositions: readonly GridPosition[] = [
+    { x: 2, y: 6 },
+    { x: 4, y: 7 },
+    { x: 5, y: 6 },
+    { x: 1, y: 7 },
+    { x: 0, y: 6 },
+    { x: 6, y: 7 },
+    { x: 7, y: 6 },
+    { x: 3, y: 6 },
+  ];
+
+  for (const position of preferredPositions) {
+    if (!occupiedKeys.has(`${position.x},${position.y}`)) {
+      return position;
+    }
+  }
+
+  for (let row = BATTLE_GRID_SIZE - 1; row >= 0; row -= 1) {
+    for (let col = 0; col < BATTLE_GRID_SIZE; col += 1) {
+      if (!occupiedKeys.has(`${col},${row}`)) {
+        return { x: col, y: row };
+      }
+    }
+  }
+
+  return null;
+}
+
+export function forceDevBattleVictory(state: BattleState): BattleState {
+  if (state.phase === 'finished') {
+    return state;
+  }
+
+  const enemyHero = getEnemyHeroPiece(state.pieces);
+  const nextPiecesRaw =
+    enemyHero !== null
+      ? state.pieces.filter((piece) => piece.id !== enemyHero.id)
+      : [...state.pieces];
+  const recalculatedPieces = recalculatePiecesWithAuras(nextPiecesRaw);
+  const victoryEntry =
+    enemyHero !== null
+      ? `[DEV] Zwycięstwo! HP wrogiego bohatera ${enemyHero.name} ustawiono na 0.`
+      : '[DEV] Zwycięstwo! Wymuszono wygraną walki.';
+
+  return {
+    ...state,
+    phase: 'finished',
+    result: 'victory',
+    pieces: recalculatedPieces,
+    selectedPieceId: null,
+    hasMovedThisTurn: false,
+    currentTurnOriginPosition: null,
+    actionLog: appendActionLog(state.actionLog, [victoryEntry]),
+    statusMessage: victoryEntry,
+  };
+}
+
+export function forceDevBattleDefeat(state: BattleState): BattleState {
+  if (state.phase === 'finished') {
+    return state;
+  }
+
+  const playerHero = getPlayerHeroPiece(state.pieces);
+  const nextPiecesRaw =
+    playerHero !== null
+      ? state.pieces.filter((piece) => piece.id !== playerHero.id)
+      : [...state.pieces];
+  const recalculatedPieces = recalculatePiecesWithAuras(nextPiecesRaw);
+  const defeatEntry =
+    playerHero !== null
+      ? `[DEV] Porażka! HP bohatera gracza ${playerHero.name} ustawiono na 0.`
+      : '[DEV] Porażka! Wymuszono przegraną walki.';
+
+  return {
+    ...state,
+    phase: 'finished',
+    result: 'defeat',
+    pieces: recalculatedPieces,
+    selectedPieceId: null,
+    hasMovedThisTurn: false,
+    currentTurnOriginPosition: null,
+    actionLog: appendActionLog(state.actionLog, [defeatEntry]),
+    statusMessage: defeatEntry,
+  };
+}
+
+export function healPlayerPiecesInBattle(state: BattleState): BattleState {
+  if (state.phase === 'finished') {
+    return state;
+  }
+
+  const healedRaw = state.pieces.map((piece) => {
+    if (piece.side !== 'player' || piece.currentHp <= 0) {
+      return piece;
+    }
+
+    return {
+      ...piece,
+      baseCurrentHp: piece.baseMaxHp,
+      currentHp: piece.maxHp,
+    };
+  });
+  const recalculatedPieces = recalculatePiecesWithAuras(healedRaw);
+  const logEntry = '[DEV] Uleczono bohatera i wszystkie żywe oddziały gracza do pełnego HP.';
+
+  return {
+    ...state,
+    pieces: recalculatedPieces,
+    actionLog: appendActionLog(state.actionLog, [logEntry]),
+    statusMessage: logEntry,
+  };
+}
+
+export function reinforcePlayerArmyInBattle(state: BattleState): BattleState {
+  if (state.phase === 'finished') {
+    return state;
+  }
+
+  let updatedPieces: BoardPiece[] = [...state.pieces];
+  let updatedInitialRoster: BoardPiece[] = [...state.initialRoster];
+
+  for (const unitType of UNIT_TYPES_ORDER) {
+    const definition = UNIT_DEFINITIONS[unitType];
+    const existingIndex = updatedPieces.findIndex(
+      (piece) =>
+        piece.side === 'player' &&
+        piece.kind === 'unit' &&
+        piece.unitType === unitType &&
+        piece.currentHp > 0
+    );
+
+    if (existingIndex >= 0) {
+      const existing = updatedPieces[existingIndex];
+      if (existing !== undefined) {
+        const nextCount = existing.count + 1;
+        const nextBaseMaxHp = existing.baseMaxHp + definition.baseHp;
+        const nextBaseCurrentHp = existing.baseCurrentHp + definition.baseHp;
+        const nextBaseDmg = existing.baseDmg + definition.baseDmg;
+        const upgradedPiece: BoardPiece = {
+          ...existing,
+          count: nextCount,
+          label: `${definition.code}${nextCount}`,
+          baseMaxHp: nextBaseMaxHp,
+          baseCurrentHp: nextBaseCurrentHp,
+          baseDmg: nextBaseDmg,
+          maxHp: nextBaseMaxHp,
+          currentHp: Math.round(nextBaseCurrentHp),
+          dmg: nextBaseDmg,
+        };
+        updatedPieces = updatedPieces.map((piece, index) =>
+          index === existingIndex ? upgradedPiece : piece
+        );
+        updatedInitialRoster = updatedInitialRoster.map((piece) =>
+          piece.id === upgradedPiece.id ? upgradedPiece : piece
+        );
+      }
+      continue;
+    }
+
+    const freePosition = findFreePositionForPlayerReinforcement(updatedPieces);
+    if (freePosition === null) {
+      continue;
+    }
+
+    const createdPiece = createUnitStackPiece('player', unitType, 1, freePosition);
+    updatedPieces = [...updatedPieces, createdPiece];
+    const rosterExists = updatedInitialRoster.some((piece) => piece.id === createdPiece.id);
+    updatedInitialRoster = rosterExists
+      ? updatedInitialRoster.map((piece) =>
+          piece.id === createdPiece.id ? createdPiece : piece
+        )
+      : [...updatedInitialRoster, createdPiece];
+  }
+
+  const recalculatedPieces = recalculatePiecesWithAuras(updatedPieces);
+  const logEntry = '[DEV] Dodano +1 Krasnolud, +1 Elf i +1 Asasyn do armii gracza.';
+
+  return {
+    ...state,
+    initialRoster: updatedInitialRoster,
+    pieces: recalculatedPieces,
+    actionLog: appendActionLog(state.actionLog, [logEntry]),
+    statusMessage: logEntry,
   };
 }

@@ -1,5 +1,6 @@
 import {
   BATTLE_GRID_SIZE,
+  getEnemyHeroAuraBounds,
   getPlayerHeroAuraBounds,
   getSelectedPieceAttackTargets,
   getSelectedPieceMoveHighlights,
@@ -8,7 +9,13 @@ import {
   isPlayerDeploymentRow,
   isSamePosition,
 } from '../core/battle';
-import { AuraBounds, BattleState, BoardPiece, GridPosition } from '../core/types';
+import {
+  AuraBounds,
+  BattleState,
+  BoardPiece,
+  EnemyAuraBounds,
+  GridPosition,
+} from '../core/types';
 
 const CANVAS_LOGICAL_SIZE = 624;
 const HEADER_GUTTER = 32;
@@ -91,12 +98,21 @@ export class BattleCanvasRenderer {
     ctx.fillRect(0, 0, CANVAS_LOGICAL_SIZE, CANVAS_LOGICAL_SIZE);
 
     const auraBounds = getPlayerHeroAuraBounds(state);
+    const enemyAuraBounds = getEnemyHeroAuraBounds(state);
     const moveHighlights = getSelectedPieceMoveHighlights(state);
     const attackTargets = getSelectedPieceAttackTargets(state);
 
     this.drawCoordinateHeaders();
-    this.drawGridTiles(state, hoveredTile, auraBounds, moveHighlights, attackTargets);
+    this.drawGridTiles(
+      state,
+      hoveredTile,
+      auraBounds,
+      enemyAuraBounds,
+      moveHighlights,
+      attackTargets
+    );
     this.drawDeploymentZoneBorders(state);
+    this.drawEnemyAuraOutline(enemyAuraBounds);
     this.drawHeroAuraOutline(auraBounds);
     this.drawLastActionMarkers(state);
 
@@ -133,15 +149,24 @@ export class BattleCanvasRenderer {
     }
   }
 
-  private isTileInAura(col: number, row: number, auraBounds: AuraBounds | null): boolean {
-    if (auraBounds === null) {
+  private isTileInBounds(
+    col: number,
+    row: number,
+    bounds: {
+      readonly minCol: number;
+      readonly maxCol: number;
+      readonly minRow: number;
+      readonly maxRow: number;
+    } | null
+  ): boolean {
+    if (bounds === null) {
       return false;
     }
     return (
-      col >= auraBounds.minCol &&
-      col <= auraBounds.maxCol &&
-      row >= auraBounds.minRow &&
-      row <= auraBounds.maxRow
+      col >= bounds.minCol &&
+      col <= bounds.maxCol &&
+      row >= bounds.minRow &&
+      row <= bounds.maxRow
     );
   }
 
@@ -149,6 +174,7 @@ export class BattleCanvasRenderer {
     state: BattleState,
     hoveredTile: GridPosition | null,
     auraBounds: AuraBounds | null,
+    enemyAuraBounds: EnemyAuraBounds | null,
     moveHighlights: readonly GridPosition[],
     attackTargets: readonly BoardPiece[]
   ): void {
@@ -177,7 +203,12 @@ export class BattleCanvasRenderer {
           }
         }
 
-        if (this.isTileInAura(col, row, auraBounds)) {
+        if (this.isTileInBounds(col, row, enemyAuraBounds)) {
+          ctx.fillStyle = 'rgba(220, 38, 86, 0.09)';
+          ctx.fillRect(tileX, tileY, TILE_SIZE, TILE_SIZE);
+        }
+
+        if (this.isTileInBounds(col, row, auraBounds)) {
           ctx.fillStyle = 'rgba(255, 213, 79, 0.085)';
           ctx.fillRect(tileX, tileY, TILE_SIZE, TILE_SIZE);
         }
@@ -320,6 +351,29 @@ export class BattleCanvasRenderer {
     ctx.strokeRect(HEADER_GUTTER, playerZoneTop, boardWidth, playerZoneHeight);
   }
 
+  private drawEnemyAuraOutline(enemyAuraBounds: EnemyAuraBounds | null): void {
+    if (enemyAuraBounds === null) {
+      return;
+    }
+
+    const ctx = this.context;
+    const auraX = HEADER_GUTTER + enemyAuraBounds.minCol * TILE_SIZE;
+    const auraY = HEADER_GUTTER + enemyAuraBounds.minRow * TILE_SIZE;
+    const auraWidth = (enemyAuraBounds.maxCol - enemyAuraBounds.minCol + 1) * TILE_SIZE;
+    const auraHeight = (enemyAuraBounds.maxRow - enemyAuraBounds.minRow + 1) * TILE_SIZE;
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(220, 38, 86, 0.28)';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(auraX + 2.5, auraY + 2.5, auraWidth - 5, auraHeight - 5);
+
+    ctx.setLineDash([7, 4]);
+    ctx.strokeStyle = '#e53967';
+    ctx.lineWidth = 2.4;
+    ctx.strokeRect(auraX + 2.5, auraY + 2.5, auraWidth - 5, auraHeight - 5);
+    ctx.restore();
+  }
+
   private drawHeroAuraOutline(auraBounds: AuraBounds | null): void {
     if (auraBounds === null) {
       return;
@@ -432,7 +486,9 @@ export class BattleCanvasRenderer {
     ctx.restore();
 
     if (piece.activeAuraHeroId !== null) {
-      this.drawAuraBuffDiamond(tileX + 9, tileY + 21);
+      this.drawAuraBuffDiamond(tileX + 9, tileY + 21, '#ffd54f');
+    } else if (piece.activeEnemyAuraDmgBonus > 0) {
+      this.drawAuraBuffDiamond(tileX + 9, tileY + 21, '#ff4d79');
     }
 
     if (isBlocked) {
@@ -442,7 +498,7 @@ export class BattleCanvasRenderer {
     this.drawHealthBar(tileX, tileY, piece);
   }
 
-  private drawAuraBuffDiamond(centerX: number, centerY: number): void {
+  private drawAuraBuffDiamond(centerX: number, centerY: number, fillColor: string): void {
     const ctx = this.context;
     const radius = 4.5;
     ctx.beginPath();
@@ -451,7 +507,7 @@ export class BattleCanvasRenderer {
     ctx.lineTo(centerX, centerY + radius);
     ctx.lineTo(centerX - radius, centerY);
     ctx.closePath();
-    ctx.fillStyle = '#ffd54f';
+    ctx.fillStyle = fillColor;
     ctx.fill();
     ctx.lineWidth = 1;
     ctx.strokeStyle = '#0d1017';

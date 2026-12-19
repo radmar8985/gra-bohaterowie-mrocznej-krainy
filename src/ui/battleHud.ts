@@ -2,12 +2,16 @@ import { executeEnemyAiTurn } from '../core/ai';
 import {
   canPlayerSkipPostMoveAttack,
   createStarterTestBattleState,
+  forceDevBattleDefeat,
+  forceDevBattleVictory,
   formatPieceDisplayName,
   getPieceAt,
   getSelectedPiece,
   handleBoardTileClick,
+  healPlayerPiecesInBattle,
   isPieceBlockedByAntiSpam,
   isSamePosition,
+  reinforcePlayerArmyInBattle,
   selectDeploymentHero,
   skipPlayerPostMoveAttack,
   startCombatPhase,
@@ -54,9 +58,9 @@ export interface RunBattleSession {
   readonly encounter: EnemyEncounterSpec;
   readonly floorNumber: FloorNumber;
   readonly onVictoryResolved: (finalBattleState: BattleState) => void;
-  readonly onReturnToMap: () => void;
-  readonly onResetFloorTest: () => void;
-  readonly onRestartFloorAfterDefeat: () => void;
+  readonly onContinueAfterVictory: () => void;
+  readonly onDefeatConfirmed: () => void;
+  readonly onBattleStateChanged?: (state: BattleState) => void;
 }
 
 export class BattleScreenController {
@@ -94,8 +98,6 @@ export class BattleScreenController {
   private readonly primaryResultButton: HTMLButtonElement;
   private readonly primaryResultIconElement: HTMLElement;
   private readonly primaryResultLabelElement: HTMLElement;
-  private readonly secondaryResultButton: HTMLButtonElement;
-  private readonly secondaryResultLabelElement: HTMLElement;
 
   private readonly handleWindowResize = (): void => {
     this.renderer.render(this.state, this.hoveredTile);
@@ -194,14 +196,6 @@ export class BattleScreenController {
       rootContainer,
       '#primary-result-label'
     );
-    this.secondaryResultButton = this.requireElement<HTMLButtonElement>(
-      rootContainer,
-      '#secondary-result-btn'
-    );
-    this.secondaryResultLabelElement = this.requireElement<HTMLElement>(
-      rootContainer,
-      '#secondary-result-label'
-    );
 
     this.renderer = new BattleCanvasRenderer(this.canvasElement);
     this.bindEvents();
@@ -221,6 +215,44 @@ export class BattleScreenController {
     window.requestAnimationFrame(() => {
       this.renderer.render(this.state, this.hoveredTile);
     });
+  }
+
+  public isBattleActive(): boolean {
+    return this.state.phase !== 'finished';
+  }
+
+  public forceDevVictory(): void {
+    if (this.state.phase === 'finished') {
+      return;
+    }
+    this.cancelPendingAiTurn();
+    this.state = forceDevBattleVictory(this.state);
+    this.refreshView();
+  }
+
+  public forceDevDefeat(): void {
+    if (this.state.phase === 'finished') {
+      return;
+    }
+    this.cancelPendingAiTurn();
+    this.state = forceDevBattleDefeat(this.state);
+    this.refreshView();
+  }
+
+  public healPlayerArmyInBattle(): void {
+    if (this.state.phase === 'finished') {
+      return;
+    }
+    this.state = healPlayerPiecesInBattle(this.state);
+    this.refreshView();
+  }
+
+  public reinforcePlayerArmyInBattle(): void {
+    if (this.state.phase === 'finished') {
+      return;
+    }
+    this.state = reinforcePlayerArmyInBattle(this.state);
+    this.refreshView();
   }
 
   public destroy(): void {
@@ -256,7 +288,8 @@ export class BattleScreenController {
             <span class="legend-item"><i class="shape-square dwarf-box"></i> Krasnolud (K)</span>
             <span class="legend-item"><i class="shape-dot elf-dot"></i> Elf (E)</span>
             <span class="legend-item"><i class="shape-triangle assassin-tri"></i> Asasyn (A)</span>
-            <span class="legend-item"><i class="shape-aura-box"></i> Aura 5x5</span>
+            <span class="legend-item"><i class="shape-aura-box"></i> Aura gracza</span>
+            <span class="legend-item"><i class="shape-enemy-aura-box"></i> Aura Arcywroga</span>
             <span class="legend-item"><i class="shape-move-box"></i> Ruch</span>
             <span class="legend-item"><i class="shape-attack-box"></i> Atak</span>
           </footer>
@@ -329,10 +362,6 @@ export class BattleScreenController {
               <button id="play-again-btn" type="button" class="game-btn game-btn-emerald result-play-again-btn">
                 <span id="primary-result-icon" class="btn-icon">⚔️</span>
                 <span id="primary-result-label">ZAGRAJ PONOWNIE</span>
-              </button>
-              <button id="secondary-result-btn" type="button" class="game-btn game-btn-steel result-secondary-btn hidden">
-                <span class="btn-icon">🔄</span>
-                <span id="secondary-result-label">NOWY TEST (RESET PIĘTRA)</span>
               </button>
             </div>
           </div>
@@ -415,13 +444,6 @@ export class BattleScreenController {
       this.handlePrimaryResultAction();
     });
 
-    this.secondaryResultButton.addEventListener('click', () => {
-      if (this.runSession !== null) {
-        this.cancelPendingAiTurn();
-        this.runSession.onResetFloorTest();
-      }
-    });
-
     window.addEventListener('resize', this.handleWindowResize);
   }
 
@@ -438,12 +460,12 @@ export class BattleScreenController {
         this.victoryResolvedForSession = true;
         this.runSession.onVictoryResolved(this.state);
       }
-      this.runSession.onReturnToMap();
+      this.runSession.onContinueAfterVictory();
       return;
     }
 
     if (this.state.result === 'defeat') {
-      this.runSession.onRestartFloorAfterDefeat();
+      this.runSession.onDefeatConfirmed();
     }
   }
 
@@ -512,6 +534,7 @@ export class BattleScreenController {
     this.renderResultOverlay();
     this.renderer.render(this.state, this.hoveredTile);
     this.scheduleAiTurnIfNeeded();
+    this.runSession?.onBattleStateChanged?.(this.state);
   }
 
   private updateHeaderAndPhaseControls(): void {
@@ -663,9 +686,22 @@ export class BattleScreenController {
         : `<span class="turn-hourglass">💀</span> TURA ${this.state.turnNumber} — PORAŻKA GRACZA`;
 
       if (this.runSession !== null) {
-        this.turnSublineElement.textContent = isVictory
-          ? 'Kliknij „Wróć na mapę”, aby kontynuować eksplorację piętra.'
-          : 'Kliknij „Rozpocznij piętro od nowa”, aby zresetować wyprawę.';
+        const encounter = this.runSession.encounter;
+        if (isVictory) {
+          if (encounter.isFinalBoss) {
+            this.turnSublineElement.textContent =
+              'Arcywróg pokonany! Przejdź do podsumowania wyprawy po premię x2.0 do Skarbca.';
+          } else if (encounter.isBoss) {
+            this.turnSublineElement.textContent =
+              'Miniboss pokonany! Przejdź do Przystanku, aby przygotować armię lub się ewakuować.';
+          } else {
+            this.turnSublineElement.textContent =
+              'Kliknij „Wróć na mapę”, aby kontynuować eksplorację piętra.';
+          }
+        } else {
+          this.turnSublineElement.textContent =
+            'Twój bohater poległ. Przejdź do podsumowania, aby rozliczyć uratowane złoto (30%).';
+        }
       } else {
         this.turnSublineElement.textContent =
           'Kliknij „Zagraj ponownie”, aby wrócić do fazy rozstawienia.';
@@ -883,7 +919,17 @@ export class BattleScreenController {
     }
 
     if (piece.kind === 'hero') {
+      if (piece.enemyAuraDmgBonus > 0) {
+        const bonusPercent = Math.round(piece.enemyAuraDmgBonus * 100);
+        return `<div class="aura-badge aura-badge-crimson">✨ AURA ARCYWROGA: +${bonusPercent}% DMG dla jednostek wroga w obszarze 5x5</div>`;
+      }
       return '<div class="aura-badge aura-badge-ruby">🎯 Wrogi dowódca — zbicie jego HP do 0 kończy walkę zwycięstwem</div>';
+    }
+
+    if (piece.side === 'enemy' && piece.activeEnemyAuraDmgBonus > 0) {
+      const bonusDmg = piece.dmg - piece.baseDmg;
+      const bonusPercent = Math.round(piece.activeEnemyAuraDmgBonus * 100);
+      return `<div class="aura-badge aura-badge-crimson">✨ AKTYWNA AURA (Arcywróg): +${bonusPercent}% DMG (+${bonusDmg} DMG)</div>`;
     }
 
     return '<div class="aura-badge aura-badge-muted">Oddział sił wroga</div>';
@@ -1094,7 +1140,9 @@ export class BattleScreenController {
     const auraPill =
       livePiece.activeAuraHeroId !== null
         ? '<span class="status-pill-aura">✨ Aura</span>'
-        : '';
+        : livePiece.activeEnemyAuraDmgBonus > 0
+          ? `<span class="status-pill-enemy-aura">✨ +${Math.round(livePiece.activeEnemyAuraDmgBonus * 100)}% DMG</span>`
+          : '';
     const restPill = isBlocked
       ? '<span class="status-pill-rest">💤 Odpoczywa</span>'
       : '';
@@ -1216,7 +1264,6 @@ export class BattleScreenController {
     ).length;
 
     if (this.runSession === null) {
-      this.secondaryResultButton.classList.add('hidden');
       this.primaryResultButton.className = 'game-btn game-btn-emerald result-play-again-btn';
       this.primaryResultIconElement.textContent = '⚔️';
       this.primaryResultLabelElement.textContent = 'ZAGRAJ PONOWNIE';
@@ -1240,20 +1287,25 @@ export class BattleScreenController {
     if (this.state.result === 'victory') {
       this.resultCardElement.className = 'result-card result-card-victory';
       this.primaryResultButton.className = 'game-btn game-btn-emerald result-play-again-btn';
-      this.primaryResultIconElement.textContent = '🗺️';
-      this.primaryResultLabelElement.textContent = 'WRÓĆ NA MAPĘ';
 
-      if (encounter.isBoss) {
+      if (encounter.isFinalBoss) {
+        this.resultEyebrowElement.textContent = 'ARENA ZDOBYTA!';
+        this.resultTitleElement.textContent = '🏆 Arcywróg pokonany!';
+        this.resultSummaryElement.textContent = `Pokonałeś Bossa Ostatecznego (${encounter.hero.name}) w ${this.state.turnNumber}. turze i zdobyłeś +${encounter.goldReward} złota! Całe Złoto w plecaku zostanie pomnożone przez x2.0 i przelane do Skarbca.`;
+        this.primaryResultIconElement.textContent = '🏆';
+        this.primaryResultLabelElement.textContent = 'PODSUMOWANIE WYPRAWY';
+      } else if (encounter.isBoss) {
         this.resultEyebrowElement.textContent = `PIĘTRO ${this.runSession.floorNumber} UKOŃCZONE`;
         this.resultTitleElement.textContent = `🏆 Wygrano Piętro ${this.runSession.floorNumber}!`;
-        this.resultSummaryElement.textContent = `Pokonałeś ${encounter.label} (${encounter.hero.name}) w ${this.state.turnNumber}. turze i zdobyłeś +${encounter.goldReward} złota! Całe Piętro ${this.runSession.floorNumber} zostało pomyślnie zdobyte.`;
-        this.secondaryResultLabelElement.textContent = 'NOWY TEST (RESET PIĘTRA)';
-        this.secondaryResultButton.classList.remove('hidden');
+        this.resultSummaryElement.textContent = `Pokonałeś ${encounter.label} (${encounter.hero.name}) w ${this.state.turnNumber}. turze i zdobyłeś +${encounter.goldReward} złota! Przejdź na Przystanek, aby wzmocnić armię przed kolejnym piętrem lub się ewakuować.`;
+        this.primaryResultIconElement.textContent = '🏕️';
+        this.primaryResultLabelElement.textContent = 'PRZEJDŹ DO PRZYSTANKU';
       } else {
         this.resultEyebrowElement.textContent = 'ZWYCIĘSTWO W BITWIE';
         this.resultTitleElement.textContent = '🏆 Zwycięstwo';
         this.resultSummaryElement.textContent = `Pokonano oddział ${encounter.label} (${encounter.hero.name}) w ${this.state.turnNumber}. turze! Przetrwało figur: ${survivingPlayerPieces}. Nagroda do plecaka: +${encounter.goldReward} złota.`;
-        this.secondaryResultButton.classList.add('hidden');
+        this.primaryResultIconElement.textContent = '🗺️';
+        this.primaryResultLabelElement.textContent = 'WRÓĆ NA MAPĘ';
       }
       return;
     }
@@ -1261,10 +1313,9 @@ export class BattleScreenController {
     this.resultEyebrowElement.textContent = 'ŚMIERĆ BOHATERA';
     this.resultCardElement.className = 'result-card result-card-defeat';
     this.resultTitleElement.textContent = '💀 Porażka';
-    this.resultSummaryElement.textContent = `Twój bohater poległ w ${this.state.turnNumber}. turze podczas walki z oddziałem ${encounter.label}. Wyprawa na tym piętrze zakończyła się klęską.`;
+    this.resultSummaryElement.textContent = `Twój bohater poległ w ${this.state.turnNumber}. turze podczas walki z oddziałem ${encounter.label}. 30% Złota w plecaku zostanie uratowane do Skarbca, reszta przepada.`;
     this.primaryResultButton.className = 'game-btn game-btn-ruby result-play-again-btn';
-    this.primaryResultIconElement.textContent = '🔄';
-    this.primaryResultLabelElement.textContent = 'ROZPOCZNIJ PIĘTRO OD NOWA';
-    this.secondaryResultButton.classList.add('hidden');
+    this.primaryResultIconElement.textContent = '📜';
+    this.primaryResultLabelElement.textContent = 'PODSUMOWANIE PORAŻKI';
   }
 }

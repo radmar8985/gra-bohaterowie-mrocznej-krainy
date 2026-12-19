@@ -42,25 +42,25 @@ Maksymalny poziom każdego budynku w wersji Beta to `5`.
 - **Kupki złota:** 2 sztuki po `25` złota
 - **Spawnery:** 2 sztuki (każdy daje `+1` do losowego typu jednostki)
 - **Zwykli wrogowie (2 oddziały):**
-  - Wróg 1A: Władca (HP 60, DMG 6, speed 2, range 1) + `Krasnolud x1` + `Elf x1`. Nagroda: `40` złota.
-  - Wróg 1B: Władca (HP 65, DMG 7, speed 2, range 1) + `Krasnolud x2`. Nagroda: `45` złota.
-- **Miniboss Piętra 1:** Dowódca (HP 110, DMG 10, speed 2, range 1) + `Krasnolud x2` + `Elf x2` + `Asasyn x1`. Nagroda: `80` złota.
+  - Wróg 1A: Władca (HP 50, DMG 5, speed 2, range 1) + `Krasnolud x1`. Nagroda: `45` złota.
+  - Wróg 1B: Władca (HP 55, DMG 6, speed 2, range 1) + `Elf x1` + `Krasnolud x1`. Nagroda: `50` złota.
+- **Miniboss Piętra 1:** Dowódca (HP 85, DMG 8, speed 2, range 1) + `Krasnolud x2` + `Elf x1`. Nagroda: `90` złota.
 
 ### Piętro 2
 - **Kupki złota:** 2 sztuki po `40` złota
 - **Spawnery:** 2 sztuki (każdy daje `+2` do losowego typu jednostki)
 - **Zwykli wrogowie (2 oddziały):**
-  - Wróg 2A: Władca (HP 85, DMG 8, speed 2, range 1) + `Krasnolud x2` + `Asasyn x2`. Nagroda: `60` złota.
-  - Wróg 2B: Władca (HP 90, DMG 9, speed 2, range 1) + `Elf x3` + `Krasnolud x1`. Nagroda: `65` złota.
-- **Miniboss Piętra 2:** Generał (HP 150, DMG 12, speed 2, range 1) + `Krasnolud x3` + `Elf x2` + `Asasyn x2`. Nagroda: `120` złota.
+  - Wróg 2A: Władca (HP 70, DMG 7, speed 2, range 1) + `Krasnolud x2` + `Asasyn x1`. Nagroda: `65` złota.
+  - Wróg 2B: Władca (HP 75, DMG 8, speed 2, range 1) + `Elf x2` + `Krasnolud x1`. Nagroda: `70` złota.
+- **Miniboss Piętra 2:** Generał (HP 115, DMG 10, speed 2, range 1) + `Krasnolud x2` + `Elf x2` + `Asasyn x1`. Nagroda: `130` złota.
 
 ### Piętro 3
 - **Kupki złota:** 2 sztuki po `60` złota
 - **Spawnery:** 2 sztuki (każdy daje `+2` do losowego typu jednostki)
 - **Zwykli wrogowie (2 oddziały):**
-  - Wróg 3A: Władca (HP 110, DMG 10, speed 2, range 1) + `Krasnolud x3` + `Elf x2` + `Asasyn x1`. Nagroda: `85` złota.
-  - Wróg 3B: Władca (HP 115, DMG 11, speed 2, range 1) + `Krasnolud x2` + `Asasyn x3`. Nagroda: `90` złota.
-- **Boss Ostateczny:** Arcywróg (HP 220, DMG 16, speed 2, range 2, aura `+10% DMG` dla własnych jednostek) + `Krasnolud x4` + `Elf x3` + `Asasyn x3`. Nagroda: `200` złota.
+  - Wróg 3A: Władca (HP 90, DMG 9, speed 2, range 1) + `Krasnolud x2` + `Elf x2` + `Asasyn x1`. Nagroda: `90` złota.
+  - Wróg 3B: Władca (HP 95, DMG 10, speed 2, range 1) + `Krasnolud x2` + `Asasyn x2`. Nagroda: `95` złota.
+- **Boss Ostateczny:** Arcywróg (HP 160, DMG 13, speed 2, range 2, aura `+10% DMG` dla własnych jednostek) + `Krasnolud x3` + `Elf x2` + `Asasyn x2`. Nagroda: `200` złota.
 
 ## 6. Skalowanie kolejnych Aren (Arena N >= 1)
 Dla Areny o numerze `N`:

@@ -1,5 +1,4 @@
 import {
-  ARENA_1_FLOORS,
   BARRACKS_STARTING_ARMY_BY_LEVEL,
   FLOOR_MAP_HEIGHT,
   FLOOR_MAP_TEMPLATES,
@@ -8,6 +7,7 @@ import {
   UNIT_DEFINITIONS,
   UNIT_TYPES_ORDER,
 } from '../data';
+import { getScaledFloorBalance } from './arenaScaling';
 import { getPlayerHeroPiece, isSamePosition } from './battle';
 import {
   BattleState,
@@ -272,13 +272,13 @@ export function getMapTileAt(state: FloorRunState, position: GridPosition): MapT
 }
 
 export function createFloorRunState(options: CreateFloorRunOptions = {}): FloorRunState {
-  const arenaNumber = options.arenaNumber ?? 1;
+  const arenaNumber = Math.max(1, Math.floor(options.arenaNumber ?? 1));
   const floorNumber = options.floorNumber ?? 1;
   const heroId = options.heroId ?? 'warlord';
   const randomSource = options.randomSource ?? Math.random;
 
   const template = FLOOR_MAP_TEMPLATES[floorNumber - 1];
-  const floorBalance = ARENA_1_FLOORS[floorNumber - 1];
+  const floorBalance = getScaledFloorBalance(floorNumber, arenaNumber);
   const parsed = parseFloorMapTemplate(template, floorBalance, randomSource);
   const heroDefinition = HERO_DEFINITIONS[heroId];
 
@@ -304,6 +304,37 @@ export function createFloorRunState(options: CreateFloorRunOptions = {}): FloorR
       `Arena ${arenaNumber} — Piętro ${floorNumber}: ${heroDefinition.name} rozpoczyna wyprawę.`,
     ],
     statusMessage: 'Kliknij osiągalne pole na mapie, aby wyruszyć bohaterem.',
+    activeEncounterPosition: null,
+    floorCleared: false,
+  };
+}
+
+export function createNextFloorRunState(
+  previousFloorState: FloorRunState,
+  nextFloorNumber: 2 | 3,
+  randomSource: () => number = Math.random
+): FloorRunState {
+  const template = FLOOR_MAP_TEMPLATES[nextFloorNumber - 1];
+  const floorBalance = getScaledFloorBalance(nextFloorNumber, previousFloorState.arenaNumber);
+  const parsed = parseFloorMapTemplate(template, floorBalance, randomSource);
+  const heroDefinition = HERO_DEFINITIONS[previousFloorState.hero.heroId];
+
+  return {
+    arenaNumber: previousFloorState.arenaNumber,
+    floorNumber: nextFloorNumber,
+    floorName: template.name,
+    width: template.width,
+    height: template.height,
+    tiles: parsed.tiles,
+    startPosition: parsed.startPosition,
+    heroPosition: parsed.startPosition,
+    hero: { ...previousFloorState.hero },
+    army: previousFloorState.army.map((stack) => ({ ...stack })),
+    backpackGold: previousFloorState.backpackGold,
+    eventLog: [
+      `Arena ${previousFloorState.arenaNumber} — Piętro ${nextFloorNumber}: ${heroDefinition.name} wkracza na poziom „${template.name}”.`,
+    ],
+    statusMessage: `Wkraczasz na Piętro ${nextFloorNumber} (${template.name}). Kliknij osiągalne pole, aby ruszyć.`,
     activeEncounterPosition: null,
     floorCleared: false,
   };
@@ -572,5 +603,51 @@ export function applyBattleVictoryToFloorRun(
     statusMessage: nextStatusMessage,
     activeEncounterPosition: null,
     floorCleared: isFloorNowCleared,
+  };
+}
+
+export function healFloorRunArmy(state: FloorRunState): FloorRunState {
+  const healedArmy = state.army.map((stack) => ({
+    ...stack,
+    currentHp: stack.maxHp,
+  }));
+  const logEntry = '[DEV] Uleczono bohatera i całą żywą armię do pełnego HP.';
+
+  return {
+    ...state,
+    hero: {
+      ...state.hero,
+      currentHp: state.hero.maxHp,
+    },
+    army: healedArmy,
+    eventLog: appendMapEventLog(state.eventLog, [logEntry]),
+    statusMessage: logEntry,
+  };
+}
+
+export function addGoldToFloorRun(state: FloorRunState, amount: number): FloorRunState {
+  const nextBackpackGold = state.backpackGold + amount;
+  const logEntry = `[DEV] Dodano +${amount} złota do plecaka (razem: ${nextBackpackGold}).`;
+
+  return {
+    ...state,
+    backpackGold: nextBackpackGold,
+    eventLog: appendMapEventLog(state.eventLog, [logEntry]),
+    statusMessage: logEntry,
+  };
+}
+
+export function addOneOfEachUnitToFloorRun(state: FloorRunState): FloorRunState {
+  let nextArmy: RunUnitStack[] = [...state.army];
+  for (const unitType of UNIT_TYPES_ORDER) {
+    nextArmy = addUnitsFromSpawnerToArmy(nextArmy, unitType, 1);
+  }
+  const logEntry = '[DEV] Dodano +1 Krasnolud, +1 Elf i +1 Asasyn do armii gracza.';
+
+  return {
+    ...state,
+    army: nextArmy,
+    eventLog: appendMapEventLog(state.eventLog, [logEntry]),
+    statusMessage: logEntry,
   };
 }

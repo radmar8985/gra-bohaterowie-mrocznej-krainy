@@ -31,6 +31,7 @@ const HERO_BADGE_META: Readonly<Record<HeroId, HeroBadgeMeta>> = {
 
 export interface MapScreenCallbacks {
   readonly onSelectTestHeroAndReset: (heroId: HeroId) => void;
+  readonly onSelectTestArenaAndReset: (arenaNumber: number) => void;
   readonly onResetFloorTest: () => void;
   readonly onStateChanged: (nextState: FloorRunState) => void;
   readonly onEncounterTriggered: (
@@ -41,6 +42,7 @@ export interface MapScreenCallbacks {
 
 export class MapScreenController {
   private state: FloorRunState;
+  private readonly sessionVaultGold: number;
   private readonly callbacks: MapScreenCallbacks;
   private hoveredTile: GridPosition | null = null;
   private previewPath: readonly GridPosition[] | null = null;
@@ -53,8 +55,10 @@ export class MapScreenController {
   private readonly floorTitleElement: HTMLElement;
   private readonly floorSubtitleElement: HTMLElement;
   private readonly headerGoldValueElement: HTMLElement;
+  private readonly headerVaultValueElement: HTMLElement;
   private readonly mapPhaseBadgeElement: HTMLElement;
   private readonly heroSwitcherContainerElement: HTMLElement;
+  private readonly arenaSwitcherContainerElement: HTMLElement;
   private readonly hudGoldValueElement: HTMLElement;
   private readonly heroCardContainerElement: HTMLElement;
   private readonly armyListElement: HTMLElement;
@@ -69,9 +73,11 @@ export class MapScreenController {
   public constructor(
     rootContainer: HTMLElement,
     initialState: FloorRunState,
+    sessionVaultGold: number,
     callbacks: MapScreenCallbacks
   ) {
     this.state = initialState;
+    this.sessionVaultGold = sessionVaultGold;
     this.callbacks = callbacks;
     rootContainer.innerHTML = this.createLayoutMarkup();
 
@@ -88,6 +94,10 @@ export class MapScreenController {
       rootContainer,
       '#map-header-gold'
     );
+    this.headerVaultValueElement = this.requireElement<HTMLElement>(
+      rootContainer,
+      '#map-header-vault'
+    );
     this.mapPhaseBadgeElement = this.requireElement<HTMLElement>(
       rootContainer,
       '#map-phase-badge'
@@ -95,6 +105,10 @@ export class MapScreenController {
     this.heroSwitcherContainerElement = this.requireElement<HTMLElement>(
       rootContainer,
       '#map-hero-switcher'
+    );
+    this.arenaSwitcherContainerElement = this.requireElement<HTMLElement>(
+      rootContainer,
+      '#map-arena-switcher'
     );
     this.hudGoldValueElement = this.requireElement<HTMLElement>(rootContainer, '#map-hud-gold');
     this.heroCardContainerElement = this.requireElement<HTMLElement>(
@@ -160,7 +174,11 @@ export class MapScreenController {
             <div class="map-header-badges">
               <span class="gold-pill-badge">
                 <span>💰</span>
-                <span>Złoto w plecaku: <strong id="map-header-gold">0</strong></span>
+                <span>Plecak: <strong id="map-header-gold">0</strong></span>
+              </span>
+              <span class="vault-pill-badge">
+                <span>🏰</span>
+                <span>Skarbiec (sesja): <strong id="map-header-vault">0</strong></span>
               </span>
               <span id="map-phase-badge" class="phase-badge phase-player-turn">Eksploracja</span>
             </div>
@@ -183,8 +201,11 @@ export class MapScreenController {
 
         <aside class="hud-panel map-hud-panel">
           <section class="map-hero-test-section">
-            <div class="section-heading">BOHATER TESTOWY (ZMIANA RESETUJE PIĘTRO)</div>
+            <div class="map-test-controls-header">
+              <span class="section-heading">TEST RUNU: BOHATER I ARENA (RESETUJE RUN)</span>
+            </div>
             <div id="map-hero-switcher" class="map-hero-switcher-row"></div>
+            <div id="map-arena-switcher" class="map-arena-switcher-row"></div>
           </section>
 
           <section class="map-party-section">
@@ -211,7 +232,7 @@ export class MapScreenController {
           <footer class="actions-box">
             <button id="map-reset-floor-btn" type="button" class="game-btn game-btn-steel">
               <span class="btn-icon">🔄</span>
-              <span>RESETUJ PIĘTRO (TEST)</span>
+              <span>RESETUJ RUN (TEST)</span>
             </button>
           </footer>
         </aside>
@@ -379,6 +400,7 @@ export class MapScreenController {
     this.floorTitleElement.textContent = `Arena ${this.state.arenaNumber} — Piętro ${this.state.floorNumber}`;
     this.floorSubtitleElement.textContent = `${this.state.floorName} · ${this.state.statusMessage}`;
     this.headerGoldValueElement.textContent = `${this.state.backpackGold}`;
+    this.headerVaultValueElement.textContent = `${this.sessionVaultGold}`;
     this.hudGoldValueElement.textContent = `${this.state.backpackGold}`;
 
     if (this.isWalking) {
@@ -395,10 +417,54 @@ export class MapScreenController {
     this.resetFloorButton.disabled = this.isWalking;
 
     this.renderTestHeroSwitcher();
+    this.renderTestArenaSwitcher();
     this.renderHeroAndArmySection();
     this.renderTilePreviewCard();
     this.renderEventLog();
     this.renderCanvas();
+  }
+
+  private renderTestArenaSwitcher(): void {
+    const arenaOptions: readonly number[] =
+      this.state.arenaNumber > 3 ? [1, 2, 3, this.state.arenaNumber] : [1, 2, 3];
+
+    this.arenaSwitcherContainerElement.innerHTML = arenaOptions
+      .map((arenaNum) => {
+        const isActive = this.state.arenaNumber === arenaNum;
+        const activeClass = isActive ? 'map-arena-pill-active' : '';
+        const disabledAttr = this.isWalking ? 'disabled' : '';
+
+        return `
+          <button
+            type="button"
+            class="map-arena-pill ${activeClass}"
+            data-map-arena-num="${arenaNum}"
+            ${disabledAttr}
+          >
+            🏟️ Arena ${arenaNum}
+          </button>
+        `;
+      })
+      .join('');
+
+    const buttons = this.arenaSwitcherContainerElement.querySelectorAll<HTMLButtonElement>(
+      'button[data-map-arena-num]'
+    );
+    buttons.forEach((button) => {
+      button.addEventListener('click', () => {
+        if (this.isWalking) {
+          return;
+        }
+        const parsedArena = Number(button.dataset.mapArenaNum);
+        if (
+          Number.isInteger(parsedArena) &&
+          parsedArena >= 1 &&
+          parsedArena !== this.state.arenaNumber
+        ) {
+          this.callbacks.onSelectTestArenaAndReset(parsedArena);
+        }
+      });
+    });
   }
 
   private renderTestHeroSwitcher(): void {
@@ -572,6 +638,10 @@ export class MapScreenController {
 
       const icon = tile.kind === 'boss' ? '👑' : '⚔️';
       const frameClass = tile.kind === 'boss' ? 'map-tile-icon-boss' : 'map-tile-icon-enemy';
+      const auraChip =
+        encounter.hero.auraDmgBonus > 0
+          ? `<span class="map-aura-enemy-chip">✨ Aura +${Math.round(encounter.hero.auraDmgBonus * 100)}% DMG</span>`
+          : '';
 
       this.tilePreviewCardElement.innerHTML = `
         <div class="map-preview-content">
@@ -587,6 +657,7 @@ export class MapScreenController {
           </div>
           <div class="map-enemy-units-row">
             ${unitChips}
+            ${auraChip}
             <span class="map-reward-chip">💰 Nagroda: +${encounter.goldReward} złota</span>
           </div>
         </div>
